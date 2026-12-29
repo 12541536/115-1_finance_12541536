@@ -64,17 +64,17 @@
         <section class="page-section" id="transactions">
           <div class="page-heading"><div><p class="eyebrow">CASH FLOW</p><h1>收支記錄</h1><p class="subheading">記下每一筆收支，讓財務狀況一目了然。</p></div><span class="month-chip">◷　2025 年 12 月</span></div>
           <div class="content-grid transaction-layout">
-            <article class="panel form-panel"><div class="panel-heading"><div><h2>新增記錄</h2><p>選擇類型並填寫交易資訊</p></div><span class="form-step">01 / 01</span></div>
+            <article class="panel form-panel"><div class="panel-heading"><div><h2 id="transaction-form-title">新增記錄</h2><p>選擇類型並填寫交易資訊</p></div><span class="form-step">01 / 01</span></div>
               <form id="transaction-form">
                 <fieldset class="type-toggle"><legend>交易類型</legend><label><input type="radio" name="type" value="expense" checked><span class="type-option">↘　支出</span></label><label><input type="radio" name="type" value="income"><span class="type-option">↗　收入</span></label></fieldset>
                 <label class="field-label" for="tx-title">項目名稱</label><input id="tx-title" name="title" type="text" placeholder="例如：午餐、薪資" maxlength="40" required>
                 <div class="form-row"><div><label class="field-label" for="tx-amount">金額（TWD）</label><input id="tx-amount" name="amount" type="number" min="1" step="1" placeholder="0" required></div><div><label class="field-label" for="tx-category">分類</label><select id="tx-category" name="category" required></select></div></div>
                 <label class="field-label" for="tx-date">日期</label><input id="tx-date" name="date" type="date" value="2025-12-29" required>
-                <button class="button button-primary full-button" type="submit">＋　加入收支記錄</button>
+                <button id="transaction-submit-button" class="button button-primary full-button" type="submit">＋　加入收支記錄</button><button id="cancel-transaction-edit" class="button button-secondary full-button hidden" type="button">取消編輯</button>
                 <p id="transaction-form-hint" class="form-hint">新增資料會保存在此瀏覽器中。</p>
               </form>
             </article>
-            <article class="panel transactions-panel"><div class="panel-heading"><div><h2>12 月明細</h2><p id="transaction-count">載入中…</p></div><select id="transaction-filter" class="filter-select" aria-label="篩選收支類型"><option value="all">全部類型</option><option value="income">收入</option><option value="expense">支出</option></select></div><div class="table-wrap"><table><thead><tr><th>項目</th><th>分類</th><th>日期</th><th class="amount-col">金額</th><th></th></tr></thead><tbody id="transaction-rows"></tbody></table></div></article>
+            <article class="panel transactions-panel"><div class="panel-heading transaction-panel-heading"><div><h2>12 月明細</h2><p id="transaction-count">載入中…</p></div><div class="transaction-controls"><select id="transaction-filter" class="filter-select" aria-label="篩選收支類型"><option value="all">全部類型</option><option value="income">收入</option><option value="expense">支出</option></select><label class="visually-hidden" for="transaction-search">搜尋項目、分類或日期</label><input id="transaction-search" class="filter-input" type="search" placeholder="搜尋項目、分類或日期"><label class="visually-hidden" for="transaction-sort">排序方式</label><select id="transaction-sort" class="filter-select" aria-label="排序方式"><option value="date-desc">預設日期（新到舊）</option><option value="amount-desc">金額由高到低</option><option value="amount-asc">金額由低到高</option></select></div></div><div class="table-wrap"><table><thead><tr><th>項目</th><th>分類</th><th>日期</th><th class="amount-col">金額</th><th>操作</th></tr></thead><tbody id="transaction-rows"></tbody></table></div></article>
           </div>
         </section>
 

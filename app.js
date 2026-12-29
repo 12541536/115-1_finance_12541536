@@ -35,6 +35,7 @@
     ]
   };
   let state = structuredClone(seed);
+  let editingTransactionId = null;
   let toastTimer;
   const currencyNames = { TWD: "新台幣", USD: "美元", JPY: "日圓", EUR: "歐元" };
 
@@ -58,7 +59,7 @@
 
   function saveState() {
     const email = normalizeEmail(state.currentUser || "");
-    if (!email) return;
+    if (!email) return false;
     try {
       const accountData = {
         openingCash: state.openingCash,
@@ -69,9 +70,11 @@
         currencies: state.currencies
       };
       localStorage.setItem(storageKeyFor(email), JSON.stringify(accountData));
+      return true;
     } catch (error) {
       console.error(`無法儲存 ${email} 的本機金融資料：`, error);
       showToast("無法儲存此帳號資料，請檢查瀏覽器儲存空間設定。");
+      return false;
     }
   }
 
@@ -357,17 +360,26 @@
 
   function renderTransactions() {
     const filter = document.querySelector("#transaction-filter").value;
-    const rows = [...state.transactions].filter(item => filter === "all" || item.type === filter).sort((a, b) => b.date.localeCompare(a.date));
+    const search = document.querySelector("#transaction-search").value.trim().toLowerCase();
+    const sort = document.querySelector("#transaction-sort").value;
+    const rows = [...state.transactions]
+      .filter(item => (filter === "all" || item.type === filter)
+        && (!search || [item.title, item.category, item.date].some(value => String(value).toLowerCase().includes(search))))
+      .sort((a, b) => {
+        if (sort === "amount-desc") return b.amount - a.amount;
+        if (sort === "amount-asc") return a.amount - b.amount;
+        return b.date.localeCompare(a.date);
+      });
     document.querySelector("#transaction-count").textContent = `共 ${rows.length} 筆記錄`;
     document.querySelector("#transaction-rows").innerHTML = rows.length ? rows.map(item => `
-      <tr><td><strong>${escapeHtml(item.title)}</strong></td><td><span class="category-tag">${escapeHtml(item.category)}</span></td><td>${escapeHtml(item.date)}</td><td class="amount-col ${item.type === "income" ? "positive" : ""}">${item.type === "income" ? "+" : "−"}${displayMoney(item.amount)}</td><td>${canWrite() ? `<button class="delete-button" type="button" data-delete="${escapeHtml(item.id)}" aria-label="刪除${escapeHtml(item.title)}">×</button>` : ""}</td></tr>`).join("") : '<tr><td class="empty-row" colspan="5">沒有符合條件的記錄</td></tr>';
+      <tr><td><strong>${escapeHtml(item.title)}</strong></td><td><span class="category-tag">${escapeHtml(item.category)}</span></td><td>${escapeHtml(item.date)}</td><td class="amount-col ${item.type === "income" ? "positive" : ""}">${item.type === "income" ? "+" : "−"}${displayMoney(item.amount)}</td><td>${canWrite() ? `<button class="edit-button" type="button" data-edit="${escapeHtml(item.id)}" aria-label="編輯${escapeHtml(item.title)}">編輯</button><button class="delete-button" type="button" data-delete="${escapeHtml(item.id)}" aria-label="刪除${escapeHtml(item.title)}">×</button>` : ""}</td></tr>`).join("") : '<tr><td class="empty-row" colspan="5">沒有符合條件的記錄</td></tr>';
     const form = document.querySelector("#transaction-form");
     form.querySelectorAll("input, select, button").forEach(control => {
       control.disabled = !canWrite();
     });
     document.querySelector("#transaction-form-hint").textContent = canWrite()
       ? "新增資料會保存在此瀏覽器中。"
-      : "登入後即可新增或刪除收支記錄。";
+      : "登入後即可新增、編輯或刪除收支記錄。";
     document.querySelector("#add-transaction-shortcut").classList.toggle("hidden", !canWrite());
   }
 
@@ -455,11 +467,43 @@
     renderAuth();
     calculateInstallment();
     renderEarlyRepayment();
+    renderHealthReport();
   }
 
   function updateCategories(type) {
     const select = document.querySelector("#tx-category");
     select.innerHTML = CATEGORIES[type].map(category => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("");
+  }
+
+  function resetTransactionForm() {
+    const form = document.querySelector("#transaction-form");
+    form.reset();
+    document.querySelector("#tx-date").value = "2025-12-29";
+    updateCategories("expense");
+    editingTransactionId = null;
+    document.querySelector("#transaction-form-title").textContent = "新增記錄";
+    document.querySelector("#transaction-submit-button").textContent = "＋　加入收支記錄";
+    document.querySelector("#cancel-transaction-edit").classList.add("hidden");
+  }
+
+  function startTransactionEdit(transaction) {
+    if (!CATEGORIES[transaction.type]) {
+      showToast("此記錄的類型資料無效，無法編輯。");
+      return;
+    }
+    editingTransactionId = transaction.id;
+    document.querySelectorAll('#transaction-form input[name="type"]').forEach(input => {
+      input.checked = input.value === transaction.type;
+    });
+    updateCategories(transaction.type);
+    document.querySelector("#tx-title").value = transaction.title;
+    document.querySelector("#tx-amount").value = transaction.amount;
+    document.querySelector("#tx-category").value = transaction.category;
+    document.querySelector("#tx-date").value = transaction.date;
+    document.querySelector("#transaction-form-title").textContent = "編輯收支記錄";
+    document.querySelector("#transaction-submit-button").textContent = "儲存修改";
+    document.querySelector("#cancel-transaction-edit").classList.remove("hidden");
+    document.querySelector("#tx-title").focus();
   }
 
   document.querySelectorAll(".nav-link").forEach(button => button.addEventListener("click", () => showTab(button.dataset.tab)));
@@ -471,40 +515,87 @@
       return;
     }
     const form = new FormData(event.currentTarget);
+    const title = String(form.get("title")).trim();
     const amount = Number(form.get("amount"));
+    const type = String(form.get("type"));
+    const category = String(form.get("category"));
     const date = String(form.get("date"));
-    if (!Number.isFinite(amount) || amount <= 0 || !date.startsWith("2025-12")) {
+    if (!title || !CATEGORIES[type] || !CATEGORIES[type].includes(category) || !Number.isFinite(amount) || amount <= 0 || !date.startsWith("2025-12")) {
       showToast("請輸入正確金額，日期需為 2025 年 12 月。");
       return;
     }
-    state.transactions.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      title: String(form.get("title")).trim(),
-      type: String(form.get("type")),
-      category: String(form.get("category")),
-      amount,
-      date
-    });
-    saveState();
-    event.currentTarget.reset();
-    document.querySelector("#tx-date").value = "2025-12-29";
-    updateCategories("expense");
+    const wasEditing = Boolean(editingTransactionId);
+    let previousTransaction = null;
+    let addedTransactionId = null;
+    if (editingTransactionId) {
+      const transaction = state.transactions.find(item => item.id === editingTransactionId);
+      if (!transaction) {
+        resetTransactionForm();
+        renderAll();
+        showToast("找不到要編輯的收支記錄，請重新選取。");
+        return;
+      }
+      previousTransaction = { ...transaction };
+      Object.assign(transaction, { title, type, category, amount, date });
+    } else {
+      addedTransactionId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      state.transactions.push({
+        id: addedTransactionId,
+        title,
+        type,
+        category,
+        amount,
+        date
+      });
+    }
+    if (!saveState()) {
+      if (previousTransaction) {
+        const transaction = state.transactions.find(item => item.id === previousTransaction.id);
+        if (transaction) Object.assign(transaction, previousTransaction);
+      } else if (addedTransactionId) {
+        state.transactions = state.transactions.filter(item => item.id !== addedTransactionId);
+      }
+      renderAll();
+      return;
+    }
+    resetTransactionForm();
     renderAll();
-    showToast("收支記錄已加入。");
+    showToast(wasEditing ? "收支記錄已更新。" : "收支記錄已加入。");
   });
   document.querySelectorAll('input[name="type"]').forEach(input => input.addEventListener("change", event => updateCategories(event.target.value)));
   document.querySelector("#transaction-filter").addEventListener("change", renderTransactions);
+  document.querySelector("#transaction-search").addEventListener("input", renderTransactions);
+  document.querySelector("#transaction-sort").addEventListener("change", renderTransactions);
   document.querySelector("#transaction-rows").addEventListener("click", event => {
+    const editButton = event.target.closest("[data-edit]");
     const button = event.target.closest("[data-delete]");
+    if (editButton) {
+      if (!canWrite()) {
+        showToast("請先登入展示模式，再編輯收支記錄。");
+        return;
+      }
+      const transaction = state.transactions.find(item => item.id === editButton.dataset.edit);
+      if (!transaction) {
+        showToast("找不到此收支記錄，請重新整理明細。");
+        return;
+      }
+      startTransactionEdit(transaction);
+      return;
+    }
     if (!button) return;
     if (!canWrite()) {
       showToast("請先登入展示模式，再刪除收支記錄。");
       return;
     }
+    if (editingTransactionId === button.dataset.delete) resetTransactionForm();
     state.transactions = state.transactions.filter(item => item.id !== button.dataset.delete);
     saveState();
     renderAll();
     showToast("收支記錄已刪除。");
+  });
+  document.querySelector("#cancel-transaction-edit").addEventListener("click", () => {
+    resetTransactionForm();
+    showToast("已取消編輯。");
   });
   document.querySelector("#installment-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -592,6 +683,7 @@
     showToast(isAdmin() ? "已進入管理者模式。" : "已進入一般使用者可讀／可寫模式。");
   });
   document.querySelector("#logout-button").addEventListener("click", () => {
+    resetTransactionForm();
     state = structuredClone(seed);
     renderAll();
     showToast("已登出展示模式。");
@@ -603,6 +695,7 @@
     }
     if (!window.confirm("確定要清除目前修改，並重設為期末報告測試資料嗎？")) return;
     const currentUser = state.currentUser;
+    resetTransactionForm();
     state = structuredClone(seed);
     state.currentUser = currentUser;
     saveState();

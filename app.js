@@ -1,37 +1,36 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "shicai-finance-demo-v1";
-  const WHITELIST = ["willy117@gmail.com"];
+  const STORAGE_KEY = "shicai-finance-demo-v2";
+  const WHITELIST = ["willy117@gmail.com", "hank59468@gmail.com"];
   const CATEGORIES = {
-    expense: ["餐飲", "交通", "居家", "購物", "娛樂", "醫療", "教育", "其他"],
-    income: ["薪資", "獎金", "投資", "接案", "其他"]
+    expense: ["餐飲", "交通", "服飾", "娛樂", "禮物", "居家", "購物", "其他"],
+    income: ["薪資", "其他"]
   };
   const COLORS = ["#685bd4", "#42b894", "#f0aa77", "#85a4dd", "#d986a7", "#a9b5c7", "#c5b268", "#8fb9ba"];
 
   const seed = {
-    openingCash: 120000,
+    openingCash: 0,
     currentUser: null,
     transactions: [
-      { id: "seed-1", title: "十二月薪資", type: "income", category: "薪資", amount: 68000, date: "2025-12-05" },
-      { id: "seed-2", title: "年度績效獎金", type: "income", category: "獎金", amount: 18000, date: "2025-12-10" },
-      { id: "seed-3", title: "超市日用品", type: "expense", category: "居家", amount: 2480, date: "2025-12-11" },
-      { id: "seed-4", title: "捷運與通勤", type: "expense", category: "交通", amount: 1280, date: "2025-12-14" },
-      { id: "seed-5", title: "週末聚餐", type: "expense", category: "餐飲", amount: 1850, date: "2025-12-18" },
-      { id: "seed-6", title: "線上課程", type: "expense", category: "教育", amount: 3200, date: "2025-12-20" },
-      { id: "seed-7", title: "家庭聚會餐費", type: "expense", category: "餐飲", amount: 2600, date: "2025-12-23" },
-      { id: "seed-8", title: "生活用品採買", type: "expense", category: "購物", amount: 3960, date: "2025-12-26" },
-      { id: "seed-9", title: "月末水電費", type: "expense", category: "居家", amount: 2160, date: "2025-12-28" }
+      { id: "seed-1", title: "薪資", type: "income", category: "薪資", amount: 65600, date: "2025-12-01" },
+      { id: "seed-2", title: "聚餐", type: "expense", category: "餐飲", amount: 1350, date: "2025-12-03" },
+      { id: "seed-3", title: "交通", type: "expense", category: "交通", amount: 1080, date: "2025-12-05" },
+      { id: "seed-4", title: "晚餐", type: "expense", category: "餐飲", amount: 560, date: "2025-12-06" },
+      { id: "seed-5", title: "衣服", type: "expense", category: "服飾", amount: 680, date: "2025-12-08" },
+      { id: "seed-6", title: "卡拉OK", type: "expense", category: "娛樂", amount: 5000, date: "2025-12-10" },
+      { id: "seed-7", title: "聖誕禮物", type: "expense", category: "禮物", amount: 2960, date: "2025-12-12" },
+      { id: "seed-8", title: "房租", type: "expense", category: "居家", amount: 12000, date: "2025-12-15" }
     ],
     stocks: [
-      { ticker: "AAPL", name: "Apple", shares: 12, cost: 185, price: 198, currency: "USD" },
-      { ticker: "VOO", name: "Vanguard S&P 500", shares: 8, cost: 430, price: 472, currency: "USD" },
-      { ticker: "2330", name: "台積電", shares: 100, cost: 960, price: 1045, currency: "TWD" }
+      { ticker: "2330", name: "台積電", price: 2150, currency: "TWD", lots: [{ date: "2025-11-26", shares: 10, cost: 2150 }] },
+      { ticker: "0050", name: "元大台灣50", price: 91.5151515152, currency: "TWD", lots: [{ date: "2025-11-06", shares: 650, cost: 93 }, { date: "2025-12-15", shares: 175, cost: 86 }] },
+      { ticker: "MU", name: "美光", price: 724.1666666667, currency: "USD", lots: [{ date: "2025-07-29", shares: 70, cost: 770 }, { date: "2025-11-05", shares: 50, cost: 660 }] }
     ],
     currencies: [
-      { code: "USD", name: "美元", amount: 1200, costRate: 31.2, rate: 32.4 },
-      { code: "JPY", name: "日圓", amount: 250000, costRate: 0.208, rate: 0.215 },
-      { code: "EUR", name: "歐元", amount: 350, costRate: 33.6, rate: 34.1 }
+      { code: "USD", name: "美元", amount: 1850, costRate: 32, rate: 32 },
+      { code: "JPY", name: "日圓", amount: 250000, costRate: 0.21, rate: 0.21 },
+      { code: "EUR", name: "歐元", amount: 5000, costRate: 34, rate: 34 }
     ]
   };
   let state = loadState();
@@ -95,14 +94,22 @@
     return state.openingCash + state.transactions.reduce((total, item) => total + (item.type === "income" ? item.amount : -item.amount), 0);
   }
 
+  function stockShares(stock) {
+    return stock.lots.reduce((total, lot) => total + lot.shares, 0);
+  }
+
+  function stockAverageCost(stock) {
+    return stock.lots.reduce((total, lot) => total + lot.shares * lot.cost, 0) / stockShares(stock);
+  }
+
   function stockTwd(stock) {
     const exchangeRate = stock.currency === "TWD" ? 1 : (state.currencies.find(currency => currency.code === stock.currency)?.rate || 1);
-    return stock.shares * stock.price * exchangeRate;
+    return stockShares(stock) * stock.price * exchangeRate;
   }
 
   function stockCostTwd(stock) {
     const exchangeRate = stock.currency === "TWD" ? 1 : (state.currencies.find(currency => currency.code === stock.currency)?.rate || 1);
-    return stock.shares * stock.cost * exchangeRate;
+    return stock.lots.reduce((total, lot) => total + lot.shares * lot.cost, 0) * exchangeRate;
   }
 
   function renderOverview() {
@@ -177,7 +184,8 @@
     document.querySelector("#stock-rows").innerHTML = state.stocks.map(stock => {
       const pnl = stockTwd(stock) - stockCostTwd(stock);
       const rate = stock.currency === "TWD" ? 1 : (state.currencies.find(currency => currency.code === stock.currency)?.rate || 1);
-      return `<tr><td><strong>${escapeHtml(stock.ticker)}</strong><br><span class="table-caption">${escapeHtml(stock.name)}</span></td><td>${formatMoney(stock.shares)}</td><td>${money(stock.cost, stock.currency, 2)}</td><td>${money(stock.price, stock.currency, 2)}</td><td class="amount-col ${pnl < 0 ? "negative" : "positive"}">${pnl >= 0 ? "+" : "−"}${money(Math.abs(pnl))}<br><span class="table-caption">${stock.currency === "TWD" ? "TWD" : `匯率 ${formatMoney(rate, 3)}`}</span></td></tr>`;
+      const lots = stock.lots.map(lot => `${lot.date.slice(5).replace("-", "/")} ${formatMoney(lot.shares)} 股 @ ${money(lot.cost, stock.currency, 2)}`).join("、");
+      return `<tr><td><strong>${escapeHtml(stock.ticker)}</strong><br><span class="table-caption">${escapeHtml(stock.name)} · ${lots}</span></td><td>${formatMoney(stockShares(stock))}</td><td>${money(stockAverageCost(stock), stock.currency, 2)}</td><td>${money(stock.price, stock.currency, 2)}</td><td class="amount-col ${pnl < 0 ? "negative" : "positive"}">${pnl >= 0 ? "+" : "−"}${money(Math.abs(pnl))}<br><span class="table-caption">${stock.currency === "TWD" ? "TWD" : `匯率 ${formatMoney(rate, 3)}`}</span></td></tr>`;
     }).join("");
     document.querySelector("#fx-list").innerHTML = state.currencies.map(currency => `
       <div class="fx-row"><span class="currency-badge">${escapeHtml(currency.code)}</span><div class="fx-copy"><strong>${escapeHtml(currency.name)}</strong><small>${formatMoney(currency.amount)} ${escapeHtml(currency.code)}</small></div><div class="fx-amount"><strong>${money(currency.amount * currency.rate)}</strong><small>匯率 ${formatMoney(currency.rate, 3)} · 損益 ${money(currency.amount * (currency.rate - currency.costRate))}</small></div></div>`).join("");

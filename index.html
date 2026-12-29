@@ -54,7 +54,7 @@
             <article class="panel activity-panel"><div class="panel-heading"><div><h2>最近動態</h2><p>最新的收支記錄</p></div><button class="text-button" type="button" data-goto="transactions">查看全部 →</button></div><div class="activity-list" id="recent-transactions"></div></article>
           </div>
           <article class="panel asset-panel"><div class="panel-heading"><div><h2>資產配置</h2><p>依資產類別檢視目前配置</p></div><button class="text-button" type="button" data-goto="investments">管理投資 →</button></div><div id="asset-allocation" class="allocation-list"></div></article>
-          <p class="demo-note">測試資料說明：外幣日圓請用 250,000 日圓（原題 25,0000 日幣修正為 250,000 日圓）。所有價格與匯率皆為展示用假資料。</p>
+          <p class="demo-note">測試資料說明：外幣日圓為 250,000 日圓（修正原題「25,0000」排版誤差）。所有參考價格與匯率皆為展示用資料。</p>
         </section>
 
         <section class="page-section" id="transactions">
@@ -79,7 +79,7 @@
           <div class="metric-grid compact-grid"><article class="metric-card"><div class="metric-top"><span>股票市值</span><span class="metric-icon violet">⌁</span></div><div class="metric-value" id="stock-value">—</div><div class="metric-foot">TWD 換算</div></article><article class="metric-card"><div class="metric-top"><span>股票損益</span><span class="metric-icon green">↗</span></div><div class="metric-value" id="stock-pnl">—</div><div class="metric-foot">依測試市價估算</div></article><article class="metric-card"><div class="metric-top"><span>外幣市值</span><span class="metric-icon coral">◎</span></div><div class="metric-value" id="fx-value">—</div><div class="metric-foot">依展示匯率換算 TWD</div></article><article class="metric-card"><div class="metric-top"><span>外幣損益</span><span class="metric-icon green">↗</span></div><div class="metric-value" id="fx-pnl">—</div><div class="metric-foot">相對持有成本估算</div></article></div>
           <div class="content-grid"><article class="panel"><div class="panel-heading"><div><h2>股票部位</h2><p>測試持倉與估算損益</p></div><span class="table-caption">數據僅供介面展示</span></div><div class="table-wrap"><table><thead><tr><th>標的</th><th>持有數量</th><th>平均成本</th><th>參考市價</th><th class="amount-col">未實現損益</th></tr></thead><tbody id="stock-rows"></tbody></table></div></article>
             <article class="panel fx-panel"><div class="panel-heading"><div><h2>外幣資產</h2><p>持有金額與匯率換算</p></div><span class="table-caption">匯率：TWD / 1 單位</span></div><div id="fx-list"></div><div class="fx-converter"><h3>快速換算</h3><div class="converter-row"><label class="visually-hidden" for="convert-amount">換算金額</label><input id="convert-amount" type="number" min="0" value="1000"><select id="convert-currency" aria-label="選擇換算幣別"></select></div><p id="conversion-result">—</p></div></article></div>
-          <p class="demo-note">匯率及證券價格為手動輸入的測試值，不代表即時行情或投資建議。外幣日圓：250,000 日圓（原題 25,0000 日幣修正為 250,000 日圓）。</p>
+          <p class="demo-note">匯率及證券價格為手動輸入的展示值，不代表即時行情或投資建議。外幣日圓為 250,000 日圓（修正原題「25,0000」排版誤差）。</p>
         </section>
 
         <section class="page-section" id="installments">
@@ -92,7 +92,7 @@
         <section class="page-section" id="access">
           <div class="page-heading"><div><p class="eyebrow">ACCOUNT & PERMISSIONS</p><h1>登入與權限</h1><p class="subheading">管理此展示版的登入狀態與電子郵件白名單。</p></div></div>
           <div class="content-grid access-layout"><article class="panel form-panel"><div class="panel-heading"><div><h2 id="auth-title">登入個人空間</h2><p>僅限白名單電子郵件使用者</p></div><span class="metric-icon green">◉</span></div><form id="login-form"><label class="field-label" for="login-email">電子郵件</label><input id="login-email" type="email" placeholder="name@example.com" autocomplete="email" required><button class="button button-primary full-button" type="submit">以展示模式登入</button><button class="button button-secondary full-button hidden" id="logout-button" type="button">登出</button></form><p id="auth-message" class="auth-message" aria-live="polite"></p></article>
-            <article class="panel permission-panel"><div class="panel-heading"><div><h2>權限白名單</h2><p>目前允許登入的帳號</p></div><span class="role-badge">管理者</span></div><div class="allowlist-row"><span class="avatar">W</span><div><strong>willy117@gmail.com</strong><small>管理者・完整展示功能</small></div><span class="allow-status">● 已啟用</span></div><div class="security-callout"><span>ⓘ</span><p><strong>展示版安全說明</strong><br>白名單檢查僅在前端執行，不是安全驗證。正式環境需由伺服器驗證身分與權限，請勿在前端儲存密碼、私鑰或存取憑證。</p></div></article></div>
+            <article class="panel permission-panel"><div class="panel-heading"><div><h2>權限白名單</h2><p>目前允許登入的帳號</p></div><span class="role-badge">管理者</span></div><div class="allowlist-row"><span class="avatar">W</span><div><strong>willy117@gmail.com</strong><small>管理者・完整展示功能</small></div><span class="allow-status">● 已啟用</span></div><div class="allowlist-row"><span class="avatar">H</span><div><strong>hank59468@gmail.com</strong><small>管理者・完整展示功能</small></div><span class="allow-status">● 已啟用</span></div><div class="security-callout"><span>ⓘ</span><p><strong>展示版安全說明</strong><br>白名單檢查僅在前端執行，不是安全驗證。正式環境需由伺服器驗證身分與權限，請勿在前端儲存密碼、私鑰或存取憑證。</p></div></article></div>
         </section>
         <footer class="page-footer"><span>拾財 Personal Finance</span><span>課程展示原型　·　資料僅儲存於本機瀏覽器</span></footer>
       </div>

@@ -94,6 +94,33 @@
     return money(amountTwd / rate, currency, digits);
   }
 
+  function simulateRepayment(principal, term, apr, extraPayment = 0) {
+    const monthlyRate = apr / 100 / 12;
+    const scheduledPayment = monthlyRate === 0
+      ? principal / term
+      : principal * monthlyRate * (1 + monthlyRate) ** term / ((1 + monthlyRate) ** term - 1);
+    const epsilon = Math.max(1, principal) * 1e-10;
+    let remainingPrincipal = principal;
+    let interestPaid = 0;
+    let monthsPaid = 0;
+
+    for (let month = 1; month <= term; month += 1) {
+      const interest = remainingPrincipal * monthlyRate;
+      const amountDue = remainingPrincipal + interest;
+      const payment = Math.min(scheduledPayment + extraPayment, amountDue);
+      if (payment <= interest) return null;
+      remainingPrincipal = amountDue - payment;
+      interestPaid += interest;
+      monthsPaid = month;
+      if (remainingPrincipal <= epsilon) {
+        remainingPrincipal = 0;
+        break;
+      }
+    }
+
+    return remainingPrincipal > 0 ? null : { months: monthsPaid, interest: interestPaid };
+  }
+
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   }
@@ -253,30 +280,43 @@
       document.querySelector("#payoff-shortening").textContent = `維持原分期期數 ${term} 期。`;
       return;
     }
-    const monthlyRate = apr / 100 / 12;
-    const basePayment = monthlyRate === 0
-      ? principal / term
-      : principal * monthlyRate * (1 + monthlyRate) ** term / ((1 + monthlyRate) ** term - 1);
-    let remainingPrincipal = principal;
-    let payoffMonths = null;
-    for (let month = 1; month <= term; month += 1) {
-      const interest = remainingPrincipal * monthlyRate;
-      const payment = basePayment + monthlySaving;
-      if (payment <= interest) break;
-      remainingPrincipal += interest - payment;
-      if (remainingPrincipal <= 0) {
-        payoffMonths = month;
-        break;
-      }
-    }
-    if (payoffMonths === null) {
+    const repayment = simulateRepayment(principal, term, apr, monthlySaving);
+    if (!repayment) {
       document.querySelector("#payoff-shortening").textContent = "依此金額仍無法提早還清。";
       return;
     }
-    const shortened = term - payoffMonths;
+    const shortened = term - repayment.months;
     document.querySelector("#payoff-shortening").textContent = shortened > 0
-      ? `約 ${payoffMonths} 期還清，提早 ${shortened} 期。`
+      ? `約 ${repayment.months} 期還清，提早 ${shortened} 期。`
       : `仍約需 ${term} 期還清。`;
+  }
+
+  function renderEarlyRepayment() {
+    const extraPayment = Number(document.querySelector("#extra-repayment-slider").value);
+    const principal = Number(document.querySelector("#principal").value);
+    const term = Number(document.querySelector("#months").value);
+    const apr = Number(document.querySelector("#apr").value);
+    const resultIds = ["#baseline-interest", "#accelerated-interest", "#interest-saved", "#repayment-term"];
+    document.querySelector("#extra-repayment-value").textContent = `${displayMoney(extraPayment)} / 月`;
+    if (!Number.isFinite(principal) || principal <= 0 || !Number.isInteger(term) || term <= 0 || !Number.isFinite(apr) || apr < 0 || apr > 100) {
+      resultIds.forEach(selector => { document.querySelector(selector).textContent = "請先設定有效條件"; });
+      return;
+    }
+
+    const baseline = simulateRepayment(principal, term, apr);
+    const accelerated = simulateRepayment(principal, term, apr, extraPayment);
+    if (!baseline || !accelerated) {
+      resultIds.forEach(selector => { document.querySelector(selector).textContent = "無法完成試算"; });
+      return;
+    }
+    const interestSaved = Math.max(0, Math.round(baseline.interest) - Math.round(accelerated.interest));
+    const shortened = Math.max(0, baseline.months - accelerated.months);
+    document.querySelector("#baseline-interest").textContent = displayMoney(Math.round(baseline.interest));
+    document.querySelector("#accelerated-interest").textContent = displayMoney(Math.round(accelerated.interest));
+    document.querySelector("#interest-saved").textContent = displayMoney(interestSaved);
+    document.querySelector("#repayment-term").textContent = shortened > 0
+      ? `${accelerated.months} 期（縮短 ${shortened} 期）`
+      : `${accelerated.months} 期（無縮短）`;
   }
 
   function renderHealthReport() {
@@ -414,6 +454,7 @@
     renderInvestments();
     renderAuth();
     calculateInstallment();
+    renderEarlyRepayment();
   }
 
   function updateCategories(type) {
@@ -468,12 +509,16 @@
   document.querySelector("#installment-form").addEventListener("submit", event => {
     event.preventDefault();
     calculateInstallment(true);
+    renderSavingsSimulation();
+    renderEarlyRepayment();
   });
   document.querySelectorAll("#principal, #months, #apr").forEach(input => input.addEventListener("input", () => {
     calculateInstallment();
     renderSavingsSimulation();
+    renderEarlyRepayment();
   }));
   document.querySelector("#monthly-saving-slider").addEventListener("input", renderSavingsSimulation);
+  document.querySelector("#extra-repayment-slider").addEventListener("input", renderEarlyRepayment);
   document.querySelector("#display-currency").addEventListener("change", event => {
     state.displayCurrency = event.target.value;
     saveState();

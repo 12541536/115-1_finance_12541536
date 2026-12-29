@@ -430,6 +430,33 @@
       { name: "股票", value: stockValue, color: "#42b894" },
       { name: "外幣", value: fxValue, color: "#f0aa77" }
     ];
+    const assetDonut = document.querySelector("#asset-donut");
+    const assetDonutWrap = document.querySelector("#asset-donut-wrap");
+    const positiveTotal = allocation.reduce((sum, item) => sum + Math.max(0, item.value), 0);
+    let startAngle = -90;
+    assetDonut.innerHTML = allocation.map(item => {
+      const percent = total > 0 ? Math.max(0, item.value / total * 100) : 0;
+      const visualPercent = positiveTotal > 0 ? Math.max(0, item.value) / positiveTotal * 100 : 0;
+      const title = `${item.name} · ${displayMoney(item.value)} · ${Math.round(percent)}%`;
+      if (!visualPercent) return "";
+      const endAngle = startAngle + visualPercent * 3.6;
+      const startRadians = startAngle * Math.PI / 180;
+      const endRadians = endAngle * Math.PI / 180;
+      const startX = 70 + 56 * Math.cos(startRadians);
+      const startY = 70 + 56 * Math.sin(startRadians);
+      const endX = 70 + 56 * Math.cos(endRadians);
+      const endY = 70 + 56 * Math.sin(endRadians);
+      const segment = visualPercent >= 100
+        ? `<circle cx="70" cy="70" r="56" fill="${item.color}"><title>${escapeHtml(title)}</title></circle>`
+        : `<path d="M70 70 L${startX} ${startY} A56 56 0 ${visualPercent > 50 ? 1 : 0} 1 ${endX} ${endY} Z" fill="${item.color}"><title>${escapeHtml(title)}</title></path>`;
+      startAngle = endAngle;
+      return segment;
+    }).join("") + (positiveTotal > 0 ? '<circle cx="70" cy="70" r="39" fill="#fff"></circle>' : '<circle cx="70" cy="70" r="56" fill="#e8ebf1"></circle><circle cx="70" cy="70" r="39" fill="#fff"></circle>');
+    assetDonutWrap.setAttribute("aria-label", `總資產 ${displayMoney(total)}；${allocation.map(item => {
+      const percent = total > 0 ? Math.max(0, item.value / total * 100) : 0;
+      return `${item.name} ${displayMoney(item.value)}，${Math.round(percent)}%`;
+    }).join("；")}`);
+    document.querySelector("#asset-total").textContent = displayMoney(total);
     document.querySelector("#asset-allocation").innerHTML = allocation.map(item => {
       const percent = total > 0 ? Math.max(0, item.value / total * 100) : 0;
       return `<div class="allocation-row"><span>${item.name}</span><span class="allocation-track"><i style="width:${percent}%;background:${item.color}"></i></span><strong>${displayMoney(item.value)}</strong><small>${Math.round(percent)}%</small></div>`;

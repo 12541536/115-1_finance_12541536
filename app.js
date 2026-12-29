@@ -94,6 +94,10 @@
     return state.openingCash + state.transactions.reduce((total, item) => total + (item.type === "income" ? item.amount : -item.amount), 0);
   }
 
+  function isAdmin() {
+    return WHITELIST.includes(state.currentUser?.toLowerCase());
+  }
+
   function stockShares(stock) {
     return stock.lots.reduce((total, lot) => total + lot.shares, 0);
   }
@@ -167,7 +171,15 @@
     const rows = [...state.transactions].filter(item => filter === "all" || item.type === filter).sort((a, b) => b.date.localeCompare(a.date));
     document.querySelector("#transaction-count").textContent = `共 ${rows.length} 筆記錄`;
     document.querySelector("#transaction-rows").innerHTML = rows.length ? rows.map(item => `
-      <tr><td><strong>${escapeHtml(item.title)}</strong></td><td><span class="category-tag">${escapeHtml(item.category)}</span></td><td>${escapeHtml(item.date)}</td><td class="amount-col ${item.type === "income" ? "positive" : ""}">${item.type === "income" ? "+" : "−"}${money(item.amount)}</td><td><button class="delete-button" type="button" data-delete="${escapeHtml(item.id)}" aria-label="刪除${escapeHtml(item.title)}">×</button></td></tr>`).join("") : '<tr><td class="empty-row" colspan="5">沒有符合條件的記錄</td></tr>';
+      <tr><td><strong>${escapeHtml(item.title)}</strong></td><td><span class="category-tag">${escapeHtml(item.category)}</span></td><td>${escapeHtml(item.date)}</td><td class="amount-col ${item.type === "income" ? "positive" : ""}">${item.type === "income" ? "+" : "−"}${money(item.amount)}</td><td>${isAdmin() ? `<button class="delete-button" type="button" data-delete="${escapeHtml(item.id)}" aria-label="刪除${escapeHtml(item.title)}">×</button>` : ""}</td></tr>`).join("") : '<tr><td class="empty-row" colspan="5">沒有符合條件的記錄</td></tr>';
+    const form = document.querySelector("#transaction-form");
+    form.querySelectorAll("input, select, button").forEach(control => {
+      control.disabled = !isAdmin();
+    });
+    document.querySelector("#transaction-form-hint").textContent = isAdmin()
+      ? "新增資料會保存在此瀏覽器中。"
+      : "一般使用者為唯讀展示，無法新增或刪除收支記錄。";
+    document.querySelector("#add-transaction-shortcut").classList.toggle("hidden", !isAdmin());
   }
 
   function renderInvestments() {
@@ -188,7 +200,9 @@
       return `<tr><td><strong>${escapeHtml(stock.ticker)}</strong><br><span class="table-caption">${escapeHtml(stock.name)} · ${lots}</span></td><td>${formatMoney(stockShares(stock))}</td><td>${money(stockAverageCost(stock), stock.currency, 2)}</td><td>${money(stock.price, stock.currency, 2)}</td><td class="amount-col ${pnl < 0 ? "negative" : "positive"}">${pnl >= 0 ? "+" : "−"}${money(Math.abs(pnl))}<br><span class="table-caption">${stock.currency === "TWD" ? "TWD" : `匯率 ${formatMoney(rate, 3)}`}</span></td></tr>`;
     }).join("");
     document.querySelector("#fx-list").innerHTML = state.currencies.map(currency => `
-      <div class="fx-row"><span class="currency-badge">${escapeHtml(currency.code)}</span><div class="fx-copy"><strong>${escapeHtml(currency.name)}</strong><small>${formatMoney(currency.amount)} ${escapeHtml(currency.code)}</small></div><div class="fx-amount"><strong>${money(currency.amount * currency.rate)}</strong><small>匯率 ${formatMoney(currency.rate, 3)} · 損益 ${money(currency.amount * (currency.rate - currency.costRate))}</small></div></div>`).join("");
+      <div class="fx-row"><span class="currency-badge">${escapeHtml(currency.code)}</span><div class="fx-copy"><strong>${escapeHtml(currency.name)}</strong><small>${formatMoney(currency.amount)} ${escapeHtml(currency.code)}</small></div><div class="fx-amount"><strong>${money(currency.amount * currency.rate)}</strong>${isAdmin()
+        ? `<label class="rate-editor">匯率<input type="number" min="0.0001" step="0.0001" required value="${currency.rate}" data-rate-code="${escapeHtml(currency.code)}" aria-label="${escapeHtml(currency.code)} 匯率（TWD）"></label>`
+        : `<small>匯率 ${formatMoney(currency.rate, 3)} · 損益 ${money(currency.amount * (currency.rate - currency.costRate))}</small>`}</div></div>`).join("");
     const selector = document.querySelector("#convert-currency");
     if (!selector.options.length) {
       selector.innerHTML = state.currencies.map(currency => `<option value="${escapeHtml(currency.code)}">${escapeHtml(currency.code)}</option>`).join("");
@@ -224,15 +238,22 @@
 
   function renderAuth() {
     const signedIn = Boolean(state.currentUser);
+    const admin = isAdmin();
     document.querySelector("#auth-title").textContent = signedIn ? "已登入個人空間" : "登入個人空間";
     document.querySelector("#login-email").value = signedIn ? state.currentUser : "";
     document.querySelector("#login-email").disabled = signedIn;
     document.querySelector("#login-form button[type=submit]").classList.toggle("hidden", signedIn);
     document.querySelector("#logout-button").classList.toggle("hidden", !signedIn);
     document.querySelector("#sidebar-user").textContent = signedIn ? state.currentUser : "訪客模式";
-    document.querySelector("#sidebar-role").textContent = signedIn ? "管理者" : "尚未登入";
-    document.querySelector("#auth-message").textContent = signedIn ? `目前以 ${state.currentUser} 的展示管理者身分登入。` : "輸入白名單中的電子郵件即可進入展示模式。";
+    document.querySelector("#sidebar-role").textContent = signedIn ? (admin ? "管理者" : "一般使用者（唯讀展示）") : "尚未登入";
+    document.querySelector("#auth-message").textContent = signedIn
+      ? (admin
+        ? `目前以 ${state.currentUser} 的管理者身分登入，可讀寫收支、調整匯率及重設測試資料。`
+        : `目前以 ${state.currentUser} 登入：一般使用者（唯讀展示），可瀏覽資料與使用分期試算。`)
+      : "輸入任意有效 Email 即可登入；管理者帳號可使用完整管理功能。";
     document.querySelector("#auth-message").className = `auth-message${signedIn ? " success" : ""}`;
+    document.querySelector("#admin-tools").classList.toggle("hidden", !admin);
+    document.querySelector("#permission-role-label").textContent = admin ? "目前：管理者" : signedIn ? "目前：一般使用者" : "登入後顯示角色";
   }
 
   function renderAll() {
@@ -251,6 +272,10 @@
   document.querySelectorAll("[data-goto]").forEach(button => button.addEventListener("click", () => showTab(button.dataset.goto)));
   document.querySelector("#transaction-form").addEventListener("submit", event => {
     event.preventDefault();
+    if (!isAdmin()) {
+      showToast("一般使用者為唯讀展示，無法新增收支記錄。");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const amount = Number(form.get("amount"));
     const date = String(form.get("date"));
@@ -278,6 +303,10 @@
   document.querySelector("#transaction-rows").addEventListener("click", event => {
     const button = event.target.closest("[data-delete]");
     if (!button) return;
+    if (!isAdmin()) {
+      showToast("一般使用者為唯讀展示，無法刪除收支記錄。");
+      return;
+    }
     state.transactions = state.transactions.filter(item => item.id !== button.dataset.delete);
     saveState();
     renderAll();
@@ -290,25 +319,56 @@
   document.querySelectorAll("#principal, #months, #apr").forEach(input => input.addEventListener("input", calculateInstallment));
   document.querySelector("#convert-amount").addEventListener("input", renderConversion);
   document.querySelector("#convert-currency").addEventListener("change", renderConversion);
+  document.querySelector("#fx-list").addEventListener("change", event => {
+    const input = event.target.closest("[data-rate-code]");
+    if (!input) return;
+    if (!isAdmin()) {
+      renderAll();
+      showToast("只有管理者可以調整匯率。");
+      return;
+    }
+    const rate = Number(input.value);
+    const currency = state.currencies.find(item => item.code === input.dataset.rateCode);
+    if (!currency || !Number.isFinite(rate) || rate <= 0) {
+      showToast("請輸入大於 0 的有效匯率。");
+      renderAll();
+      return;
+    }
+    currency.rate = rate;
+    saveState();
+    renderAll();
+    showToast(`${currency.code} 匯率已更新。`);
+  });
   document.querySelector("#login-form").addEventListener("submit", event => {
     event.preventDefault();
     const email = document.querySelector("#login-email").value.trim().toLowerCase();
-    const message = document.querySelector("#auth-message");
-    if (!WHITELIST.includes(email)) {
-      message.textContent = "此電子郵件不在登入白名單中。";
-      message.className = "auth-message error";
-      return;
-    }
     state.currentUser = email;
     saveState();
     renderAuth();
-    showToast("已進入管理者展示模式。");
+    renderTransactions();
+    renderInvestments();
+    showToast(isAdmin() ? "已進入管理者模式。" : "已進入一般使用者唯讀展示模式。");
   });
   document.querySelector("#logout-button").addEventListener("click", () => {
     state.currentUser = null;
     saveState();
     renderAuth();
+    renderTransactions();
+    renderInvestments();
     showToast("已登出展示模式。");
+  });
+  document.querySelector("#reset-data-button").addEventListener("click", () => {
+    if (!isAdmin()) {
+      showToast("只有管理者可以重設測試資料。");
+      return;
+    }
+    if (!window.confirm("確定要清除目前修改，並重設為期末報告測試資料嗎？")) return;
+    const currentUser = state.currentUser;
+    state = structuredClone(seed);
+    state.currentUser = currentUser;
+    saveState();
+    renderAll();
+    showToast("已重設為期末報告測試資料。");
   });
 
   updateCategories("expense");

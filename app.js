@@ -1,7 +1,6 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "shicai-finance-demo-v2";
   const WHITELIST = ["willy117@gmail.com", "hank59468@gmail.com"];
   const CATEGORIES = {
     expense: ["餐飲", "交通", "服飾", "娛樂", "禮物", "居家", "購物", "其他"],
@@ -33,32 +32,42 @@
       { code: "EUR", name: "歐元", amount: 5000, costRate: 34, rate: 34 }
     ]
   };
-  let state = loadState();
+  let state = structuredClone(seed);
   let toastTimer;
   const currencyNames = { TWD: "新台幣", USD: "美元", JPY: "日圓", EUR: "歐元" };
 
-  function loadState() {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) return structuredClone(seed);
-      const parsed = JSON.parse(saved);
-      if (!parsed || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.stocks) || !Array.isArray(parsed.currencies)) {
-        throw new Error("儲存資料格式不正確");
-      }
-      return { ...structuredClone(seed), ...parsed };
-    } catch (error) {
-      console.error("無法讀取本機金融資料：", error);
-      window.setTimeout(() => showToast("本機資料無法讀取，已載入展示資料。"), 0);
-      return structuredClone(seed);
+  function normalizeEmail(email) {
+    return String(email).trim().toLowerCase();
+  }
+
+  function storageKeyFor(email) {
+    return `finance_data_${normalizeEmail(email)}`;
+  }
+
+  function loadAccountData(email) {
+    const saved = localStorage.getItem(storageKeyFor(email));
+    if (saved === null) return { ...structuredClone(seed), currentUser: email };
+    const parsed = JSON.parse(saved);
+    if (!parsed || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.stocks) || !Array.isArray(parsed.currencies)) {
+      throw new Error("此 Email 的本機資料格式不正確");
     }
+    return { ...structuredClone(seed), ...parsed, currentUser: email };
   }
 
   function saveState() {
+    const email = normalizeEmail(state.currentUser || "");
+    if (!email) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const accountData = {
+        openingCash: state.openingCash,
+        transactions: state.transactions,
+        stocks: state.stocks,
+        currencies: state.currencies
+      };
+      localStorage.setItem(storageKeyFor(email), JSON.stringify(accountData));
     } catch (error) {
-      console.error("無法儲存本機金融資料：", error);
-      showToast("無法儲存資料，請檢查瀏覽器儲存空間設定。");
+      console.error(`無法儲存 ${email} 的本機金融資料：`, error);
+      showToast("無法儲存此帳號資料，請檢查瀏覽器儲存空間設定。");
     }
   }
 
@@ -345,20 +354,28 @@
   });
   document.querySelector("#login-form").addEventListener("submit", event => {
     event.preventDefault();
-    const email = document.querySelector("#login-email").value.trim().toLowerCase();
-    state.currentUser = email;
-    saveState();
-    renderAuth();
-    renderTransactions();
-    renderInvestments();
+    const emailInput = document.querySelector("#login-email");
+    if (!emailInput.checkValidity()) {
+      emailInput.reportValidity();
+      return;
+    }
+    const email = normalizeEmail(emailInput.value);
+    try {
+      const hasAccountData = localStorage.getItem(storageKeyFor(email)) !== null;
+      state = loadAccountData(email);
+      if (!hasAccountData) saveState();
+    } catch (error) {
+      console.error(`無法載入 ${email} 的本機金融資料：`, error);
+      document.querySelector("#auth-message").textContent = "無法載入此 Email 的本機資料，請檢查瀏覽器儲存設定或資料格式。";
+      document.querySelector("#auth-message").className = "auth-message error";
+      return;
+    }
+    renderAll();
     showToast(isAdmin() ? "已進入管理者模式。" : "已進入一般使用者可讀／可寫模式。");
   });
   document.querySelector("#logout-button").addEventListener("click", () => {
-    state.currentUser = null;
-    saveState();
-    renderAuth();
-    renderTransactions();
-    renderInvestments();
+    state = structuredClone(seed);
+    renderAll();
     showToast("已登出展示模式。");
   });
   document.querySelector("#reset-data-button").addEventListener("click", () => {

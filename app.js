@@ -13,6 +13,7 @@
     currentUser: null,
     displayCurrency: "TWD",
     savingsGoal: { name: "緊急預備金", target: 100000 },
+    installmentSettings: { principal: 60000, months: 12, apr: 3.5 },
     transactions: [
       { id: "seed-1", title: "薪資", type: "income", category: "薪資", amount: 65600, date: "2025-12-01" },
       { id: "seed-2", title: "聚餐", type: "expense", category: "餐飲", amount: 1350, date: "2025-12-03" },
@@ -65,6 +66,7 @@
         openingCash: state.openingCash,
         displayCurrency: state.displayCurrency,
         savingsGoal: state.savingsGoal,
+        installmentSettings: state.installmentSettings,
         transactions: state.transactions,
         stocks: state.stocks,
         currencies: state.currencies
@@ -75,6 +77,207 @@
       console.error(`無法儲存 ${email} 的本機金融資料：`, error);
       showToast("無法儲存此帳號資料，請檢查瀏覽器儲存空間設定。");
       return false;
+    }
+  }
+
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function isValidIsoDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  }
+
+  function validateBackupPayload(payload, currentEmail) {
+    const fail = message => { throw new Error(message); };
+    if (!isRecord(payload) || payload.schemaVersion !== 1 || typeof payload.exportedAt !== "string" || !Number.isFinite(Date.parse(payload.exportedAt))) {
+      fail("備份檔格式或版本不正確。");
+    }
+    if (typeof payload.accountEmail !== "string" || normalizeEmail(payload.accountEmail) !== normalizeEmail(currentEmail)) {
+      fail("備份 Email 與目前登入帳號不一致，資料未匯入。");
+    }
+    if (!isRecord(payload.data)) fail("備份檔缺少帳號資料。");
+
+    const data = payload.data;
+    if (!Number.isFinite(data.openingCash) || !["TWD", "JPY", "USD"].includes(data.displayCurrency)) {
+      fail("備份中的現金或顯示幣別欄位不正確。");
+    }
+    if (!Array.isArray(data.transactions) || !Array.isArray(data.stocks) || !Array.isArray(data.currencies)) {
+      fail("備份中的收支、持股或外幣資料格式不正確。");
+    }
+    if (!isRecord(data.savingsGoal) || typeof data.savingsGoal.name !== "string" || !data.savingsGoal.name.trim() || data.savingsGoal.name.length > 24 || !Number.isFinite(data.savingsGoal.target) || data.savingsGoal.target <= 0) {
+      fail("備份中的存錢目標欄位不正確。");
+    }
+    const settings = data.installmentSettings;
+    if (!isRecord(settings) || !Number.isFinite(settings.principal) || settings.principal <= 0 || ![3, 6, 12, 18, 24, 36].includes(settings.months) || !Number.isFinite(settings.apr) || settings.apr < 0 || settings.apr > 100) {
+      fail("備份中的分期設定欄位不正確。");
+    }
+
+    const transactionIds = new Set();
+    for (const transaction of data.transactions) {
+      if (!isRecord(transaction) || typeof transaction.id !== "string" || !transaction.id || transactionIds.has(transaction.id)
+        || typeof transaction.title !== "string" || !transaction.title.trim() || transaction.title.length > 40
+        || !Object.prototype.hasOwnProperty.call(CATEGORIES, transaction.type) || !CATEGORIES[transaction.type].includes(transaction.category)
+        || !Number.isFinite(transaction.amount) || transaction.amount <= 0
+        || !isValidIsoDate(transaction.date) || !transaction.date.startsWith("2025-12-")) {
+        fail("備份中有無效或重複的收支記錄。");
+      }
+      transactionIds.add(transaction.id);
+    }
+
+    for (const stock of data.stocks) {
+      if (!isRecord(stock) || typeof stock.ticker !== "string" || !stock.ticker.trim()
+        || typeof stock.name !== "string" || !stock.name.trim()
+        || !["TWD", "USD"].includes(stock.currency) || !Number.isFinite(stock.price) || stock.price < 0
+        || !Array.isArray(stock.lots) || !stock.lots.length) {
+        fail("備份中有無效的股票部位。");
+      }
+      for (const lot of stock.lots) {
+        if (!isRecord(lot) || !isValidIsoDate(lot.date) || !Number.isFinite(lot.shares) || lot.shares <= 0 || !Number.isFinite(lot.cost) || lot.cost <= 0) {
+          fail("備份中有無效的股票交易批次。");
+        }
+      }
+    }
+
+    const currencyCodes = new Set();
+    for (const currency of data.currencies) {
+      if (!isRecord(currency) || !["USD", "JPY", "EUR"].includes(currency.code) || currencyCodes.has(currency.code)
+        || typeof currency.name !== "string" || !currency.name.trim() || !Number.isFinite(currency.amount) || currency.amount < 0
+        || !Number.isFinite(currency.costRate) || currency.costRate <= 0 || !Number.isFinite(currency.rate) || currency.rate <= 0) {
+        fail("備份中有無效或重複的外幣匯率資料。");
+      }
+      currencyCodes.add(currency.code);
+    }
+    if (!["USD", "JPY", "EUR"].every(code => currencyCodes.has(code))) {
+      fail("備份缺少必要的外幣資料。");
+    }
+
+    return {
+      openingCash: data.openingCash,
+      displayCurrency: data.displayCurrency,
+      savingsGoal: { name: data.savingsGoal.name.trim(), target: data.savingsGoal.target },
+      installmentSettings: { principal: settings.principal, months: settings.months, apr: settings.apr },
+      transactions: data.transactions.map(item => ({
+        id: item.id,
+        title: item.title.trim(),
+        type: item.type,
+        category: item.category,
+        amount: item.amount,
+        date: item.date
+      })),
+      stocks: data.stocks.map(stock => ({
+        ticker: stock.ticker,
+        name: stock.name,
+        price: stock.price,
+        currency: stock.currency,
+        lots: stock.lots.map(lot => ({ date: lot.date, shares: lot.shares, cost: lot.cost }))
+      })),
+      currencies: data.currencies.map(currency => ({
+        code: currency.code,
+        name: currency.name,
+        amount: currency.amount,
+        costRate: currency.costRate,
+        rate: currency.rate
+      }))
+    };
+  }
+
+  function backupPayload() {
+    return {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      accountEmail: normalizeEmail(state.currentUser),
+      data: {
+        openingCash: state.openingCash,
+        displayCurrency: state.displayCurrency,
+        transactions: state.transactions,
+        stocks: state.stocks,
+        currencies: state.currencies,
+        installmentSettings: state.installmentSettings,
+        savingsGoal: state.savingsGoal
+      }
+    };
+  }
+
+  function setBackupStatus(message, isError = false) {
+    const status = document.querySelector("#backup-status");
+    status.textContent = message;
+    status.classList.toggle("error", isError);
+  }
+
+  function renderBackupControls() {
+    const enabled = canWrite();
+    document.querySelector("#export-json-button").disabled = !enabled;
+    document.querySelector("#import-json-button").disabled = !enabled;
+    document.querySelector("#import-json-file").disabled = !enabled;
+    document.querySelector("#backup-hint").textContent = enabled
+      ? "只處理目前登入帳號的隔離資料；匯入時會核對備份 Email。"
+      : "登入後才能匯出或匯入目前帳號的本機資料。";
+    setBackupStatus("");
+  }
+
+  function exportAccountBackup() {
+    if (!canWrite()) {
+      setBackupStatus("請先登入，再匯出個人資料。", true);
+      showToast("請先登入展示模式，再匯出 JSON。");
+      return;
+    }
+    try {
+      const backup = backupPayload();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const now = new Date();
+      const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      link.href = url;
+      link.download = `shicai-backup-${date}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setBackupStatus("目前登入帳號的 JSON 備份已匯出。");
+    } catch (error) {
+      console.error("無法匯出目前登入帳號的 JSON 備份：", error);
+      setBackupStatus("匯出失敗，請檢查瀏覽器下載權限。", true);
+      showToast("匯出 JSON 失敗，請檢查瀏覽器下載權限。");
+    }
+  }
+
+  async function importAccountBackup(file) {
+    if (!canWrite()) {
+      setBackupStatus("請先登入，再匯入個人資料。", true);
+      showToast("請先登入展示模式，再匯入 JSON。");
+      return;
+    }
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error("備份檔超過 2 MB，未匯入。");
+      let payload;
+      try {
+        payload = JSON.parse(await file.text());
+      } catch {
+        throw new Error("檔案不是有效的 JSON，原資料未變更。");
+      }
+      const importedData = validateBackupPayload(payload, state.currentUser);
+      const previousState = state;
+      const currentUser = normalizeEmail(state.currentUser);
+      state = { ...structuredClone(seed), ...importedData, currentUser };
+      if (!saveState()) {
+        state = previousState;
+        renderAll();
+        return;
+      }
+      resetTransactionForm();
+      renderAll();
+      setBackupStatus("匯入完成，已更新目前登入帳號的本機資料。");
+      showToast("個人資料 JSON 匯入完成。");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "未知錯誤";
+      console.error("無法匯入個人資料 JSON：", error);
+      setBackupStatus(`匯入失敗：${message}`, true);
+      showToast(`匯入失敗：${message}`);
     }
   }
 
@@ -458,6 +661,27 @@
     document.querySelector("#admin-tools").classList.toggle("hidden", !admin);
     document.querySelector("#permission-role-label").textContent = admin ? "目前：管理者" : signedIn ? "目前：一般使用者" : "登入後顯示角色";
     document.querySelector("#display-currency").value = activeDisplayCurrency();
+    renderBackupControls();
+  }
+
+  function renderInstallmentSettings() {
+    const settings = state.installmentSettings || seed.installmentSettings;
+    document.querySelector("#principal").value = settings.principal;
+    document.querySelector("#months").value = String(settings.months);
+    document.querySelector("#apr").value = settings.apr;
+  }
+
+  function saveInstallmentSettingsFromForm() {
+    const settings = {
+      principal: Number(document.querySelector("#principal").value),
+      months: Number(document.querySelector("#months").value),
+      apr: Number(document.querySelector("#apr").value)
+    };
+    if (!Number.isFinite(settings.principal) || settings.principal <= 0
+      || ![3, 6, 12, 18, 24, 36].includes(settings.months)
+      || !Number.isFinite(settings.apr) || settings.apr < 0 || settings.apr > 100) return;
+    state.installmentSettings = settings;
+    saveState();
   }
 
   function renderAll() {
@@ -465,6 +689,7 @@
     renderTransactions();
     renderInvestments();
     renderAuth();
+    renderInstallmentSettings();
     calculateInstallment();
     renderEarlyRepayment();
     renderHealthReport();
@@ -600,14 +825,17 @@
   document.querySelector("#installment-form").addEventListener("submit", event => {
     event.preventDefault();
     calculateInstallment(true);
+    saveInstallmentSettingsFromForm();
     renderSavingsSimulation();
     renderEarlyRepayment();
   });
   document.querySelectorAll("#principal, #months, #apr").forEach(input => input.addEventListener("input", () => {
     calculateInstallment();
+    saveInstallmentSettingsFromForm();
     renderSavingsSimulation();
     renderEarlyRepayment();
   }));
+  document.querySelector("#months").addEventListener("change", saveInstallmentSettingsFromForm);
   document.querySelector("#monthly-saving-slider").addEventListener("input", renderSavingsSimulation);
   document.querySelector("#extra-repayment-slider").addEventListener("input", renderEarlyRepayment);
   document.querySelector("#display-currency").addEventListener("change", event => {
@@ -638,6 +866,21 @@
   });
   document.querySelector("#health-report-close").addEventListener("click", () => {
     document.querySelector("#health-report-dialog").close();
+  });
+  document.querySelector("#export-json-button").addEventListener("click", exportAccountBackup);
+  document.querySelector("#import-json-button").addEventListener("click", () => {
+    if (!canWrite()) {
+      showToast("請先登入展示模式，再匯入 JSON。");
+      return;
+    }
+    document.querySelector("#import-json-file").click();
+  });
+  document.querySelector("#import-json-file").addEventListener("change", async event => {
+    const input = event.currentTarget;
+    const file = input.files[0];
+    if (!file) return;
+    await importAccountBackup(file);
+    input.value = "";
   });
   document.querySelector("#convert-amount").addEventListener("input", renderConversion);
   document.querySelector("#convert-currency").addEventListener("change", renderConversion);

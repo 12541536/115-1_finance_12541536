@@ -465,6 +465,7 @@
     document.querySelector("#greeting-name").textContent = email ? email.split("@")[0] : "朋友";
     renderSavingsGoal(income, expense, balance);
     renderSavingsSimulation();
+    renderRunwaySimulator(income, expense, balance);
   }
 
   function renderSavingsGoal(income, expense, balance) {
@@ -522,6 +523,56 @@
     document.querySelector("#payoff-shortening").textContent = shortened > 0
       ? `約 ${repayment.months} 期還清，提早 ${shortened} 期。`
       : `仍約需 ${term} 期還清。`;
+  }
+
+  function renderRunwaySimulator(income, expense, balance) {
+    const incomeLoss = Number(document.querySelector("#runway-income-loss").value);
+    const expenseChange = Number(document.querySelector("#runway-expense-change").value);
+    const extraSaving = Number(document.querySelector("#runway-extra-saving").value);
+    const adjustedIncome = income * (1 - incomeLoss / 100);
+    const adjustedExpense = expense * (1 + expenseChange / 100);
+    const netCashFlow = adjustedIncome - adjustedExpense;
+    const gapFor = months => Math.max(0, adjustedExpense * months - balance);
+    const timeToFill = gap => gap <= 0
+      ? "已達標"
+      : extraSaving > 0
+        ? `每月另撥 ${displayMoney(extraSaving)}，約 ${(gap / extraSaving).toFixed(1)} 個月補足`
+        : "設定額外儲蓄後可估算補足時間";
+
+    document.querySelector("#runway-cash").textContent = displayMoney(balance);
+    document.querySelector("#runway-expense").textContent = displayMoney(expense);
+    document.querySelector("#runway-income").textContent = displayMoney(income);
+    document.querySelector("#runway-income-loss-value").textContent = `${incomeLoss}%`;
+    document.querySelector("#runway-expense-change-value").textContent = `${expenseChange > 0 ? "+" : ""}${expenseChange}%`;
+    document.querySelector("#runway-extra-saving-value").textContent = displayMoney(extraSaving);
+    document.querySelector("#runway-saving-min").textContent = displayMoney(0);
+    document.querySelector("#runway-saving-max").textContent = displayMoney(30000);
+
+    document.querySelector("#runway-months").textContent = netCashFlow > 0
+      ? "正向累積"
+      : netCashFlow === 0
+        ? "現金流平衡"
+        : `${Math.max(0, balance / -netCashFlow).toFixed(1)} 個月`;
+    const monthlyFlowText = netCashFlow > 0
+      ? `每月淨流入 ${displayMoney(netCashFlow)}`
+      : netCashFlow < 0
+        ? `每月淨流出 ${displayMoney(Math.abs(netCashFlow))}`
+        : `每月淨現金流 ${displayMoney(0)}`;
+    document.querySelector("#runway-monthly-flow").textContent = `${monthlyFlowText}；壓力後必要月支出 ${displayMoney(adjustedExpense)}`;
+
+    const gap3 = gapFor(3);
+    const gap6 = gapFor(6);
+    document.querySelector("#runway-gap-3").textContent = gap3 ? displayMoney(gap3) : "已達標";
+    document.querySelector("#runway-gap-6").textContent = gap6 ? displayMoney(gap6) : "已達標";
+    document.querySelector("#runway-time-3").textContent = timeToFill(gap3);
+    document.querySelector("#runway-time-6").textContent = timeToFill(gap6);
+
+    const runwaySummary = netCashFlow < 0
+      ? `依此情境，現金約可支撐 ${Math.max(0, balance / -netCashFlow).toFixed(1)} 個月。`
+      : netCashFlow > 0
+        ? `依此情境每月淨流入 ${displayMoney(netCashFlow)}，現金呈正向累積。`
+        : "依此情境每月收入與支出相抵，現金部位持平。";
+    document.querySelector("#runway-summary").textContent = `${runwaySummary}3 個月預備金缺口 ${gap3 ? displayMoney(gap3) : "已達標"}；${timeToFill(gap3)}。`;
   }
 
   function renderEarlyRepayment() {
@@ -863,7 +914,17 @@
     renderEarlyRepayment();
   }));
   document.querySelector("#months").addEventListener("change", saveInstallmentSettingsFromForm);
-  document.querySelector("#monthly-saving-slider").addEventListener("input", renderSavingsSimulation);
+  document.querySelector("#monthly-saving-slider").addEventListener("input", event => {
+    document.querySelector("#runway-extra-saving").value = event.target.value;
+    renderOverview();
+  });
+  document.querySelector("#runway-extra-saving").addEventListener("input", event => {
+    document.querySelector("#monthly-saving-slider").value = event.target.value;
+    renderOverview();
+  });
+  document.querySelectorAll("#runway-income-loss, #runway-expense-change").forEach(input => {
+    input.addEventListener("input", () => renderOverview());
+  });
   document.querySelector("#extra-repayment-slider").addEventListener("input", renderEarlyRepayment);
   document.querySelector("#display-currency").addEventListener("change", event => {
     state.displayCurrency = event.target.value;

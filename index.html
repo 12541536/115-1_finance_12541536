@@ -33,27 +33,31 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">拾</span><strong>拾財</strong></div>
         <div class="breadcrumb">個人空間 <span>/</span> <strong id="page-name">總覽</strong></div>
-        <div class="topbar-right"><span class="status-dot"></span><span class="sync-label">本機資料</span><button class="top-avatar" type="button" data-goto="access" aria-label="前往登入與權限">W</button></div>
+        <div class="topbar-right"><span class="status-dot"></span><span class="sync-label">本機資料</span><label class="visually-hidden" for="display-currency">全站顯示幣別</label><select id="display-currency" class="currency-switcher" aria-label="全站顯示幣別"><option value="TWD">TWD</option><option value="JPY">JPY</option><option value="USD">USD</option></select><button class="top-avatar" type="button" data-goto="access" aria-label="前往登入與權限">W</button></div>
       </header>
 
       <div class="page-wrap">
         <section class="page-section active" id="overview">
           <div class="page-heading">
             <div><p class="eyebrow">PERSONAL FINANCE / 2025.12</p><h1>早安，<span id="greeting-name">朋友</span> ☀</h1><p class="subheading">這是你 2025 年 12 月的財務快照。</p></div>
-            <button id="add-transaction-shortcut" class="button button-primary" type="button" data-goto="transactions"><span>＋</span> 新增收支</button>
+            <div class="heading-actions"><button id="health-report-open" class="button button-secondary" type="button">✦ 財務體檢成績單</button><button id="add-transaction-shortcut" class="button button-primary" type="button" data-goto="transactions"><span>＋</span> 新增收支</button></div>
           </div>
           <div class="metric-grid">
-            <article class="metric-card primary-metric"><div class="metric-top"><span>淨資產總覽</span><span class="metric-icon">✳</span></div><div class="metric-value" id="total-assets">—</div><div class="metric-foot"><span class="trend-up">●</span> 現金、投資與外幣合計 <span class="muted">TWD</span></div><div class="metric-orbit orbit-one"></div><div class="metric-orbit orbit-two"></div></article>
+            <article class="metric-card primary-metric"><div class="metric-top"><span>淨資產總覽</span><span class="metric-icon">✳</span></div><div class="metric-value" id="total-assets">—</div><div class="metric-foot"><span class="trend-up">●</span> 現金、投資與外幣合計 <span id="overview-currency-label" class="muted">TWD</span></div><div class="metric-orbit orbit-one"></div><div class="metric-orbit orbit-two"></div></article>
             <article class="metric-card"><div class="metric-top"><span>本月收入</span><span class="metric-icon green">↗</span></div><div class="metric-value" id="total-income">—</div><div class="metric-foot"><span class="metric-caption">12 月累計</span></div><div class="mini-bars income-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
             <article class="metric-card"><div class="metric-top"><span>本月支出</span><span class="metric-icon coral">↘</span></div><div class="metric-value" id="total-expense">—</div><div class="metric-foot"><span class="metric-caption">12 月累計</span></div><div class="mini-bars expense-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
             <article class="metric-card"><div class="metric-top"><span>投資損益</span><span class="metric-icon violet">⌁</span></div><div class="metric-value" id="investment-pnl">—</div><div class="metric-foot"><span class="metric-caption">股票與外幣未實現損益</span></div><div class="mini-bars invest-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
           </div>
 
           <div class="content-grid">
-            <article class="panel report-panel"><div class="panel-heading"><div><h2>收支分析</h2><p>12 月分類支出概況</p></div><span class="select-static">2025 年 12 月⌄</span></div><div class="chart-layout"><div class="donut-wrap"><div class="donut" id="expense-donut"><div class="donut-center"><strong id="chart-total">—</strong><span>總支出</span></div></div></div><div class="legend-list" id="expense-legend"></div></div><div class="chart-bottom"><span>儲蓄率</span><strong id="savings-rate">—</strong><span class="chart-bar"><i id="savings-bar"></i></span><span class="muted">收入扣除支出</span></div></article>
+            <article class="panel report-panel"><div class="panel-heading"><div><h2>收支分析</h2><p>12 月分類支出概況</p></div><span class="health-indicator health-green" id="health-indicator"><i></i><span id="health-status">狀態</span></span></div><div class="chart-layout"><div class="donut-wrap"><div class="donut" id="expense-donut"><div class="donut-center"><strong id="chart-total">—</strong><span>總支出</span></div></div></div><div class="legend-list" id="expense-legend"></div></div><div class="chart-bottom"><span>儲蓄率</span><strong id="savings-rate">—</strong><span class="chart-bar"><i id="savings-bar"></i></span><span class="muted">收入扣除支出</span></div><div class="daily-budget"><span id="budget-days">本月剩餘 — 天</span><strong id="daily-available">每日可用 —</strong></div></article>
             <article class="panel activity-panel"><div class="panel-heading"><div><h2>最近動態</h2><p>最新的收支記錄</p></div><button class="text-button" type="button" data-goto="transactions">查看全部 →</button></div><div class="activity-list" id="recent-transactions"></div></article>
           </div>
           <article class="panel asset-panel"><div class="panel-heading"><div><h2>資產配置</h2><p>依資產類別檢視目前配置</p></div><button class="text-button" type="button" data-goto="investments">管理投資 →</button></div><div id="asset-allocation" class="allocation-list"></div></article>
+          <div class="content-grid interactive-grid">
+            <article class="panel goal-panel"><div class="panel-heading"><div><h2>存錢目標</h2><p>用小步驟累積你的下一個里程碑</p></div><span class="metric-icon green">◎</span></div><div class="goal-summary"><div class="goal-ring" id="goal-ring" role="img" aria-label="存錢目標進度"><div><strong id="goal-percent">0%</strong><span>已達成</span></div></div><div class="goal-info"><strong id="goal-name">緊急預備金</strong><span id="goal-current">目前現金 —</span><span id="goal-target">目標金額 —</span><p id="goal-eta">—</p></div></div><form id="goal-form" class="goal-form"><label><span>目標名稱</span><input id="goal-name-input" name="name" type="text" maxlength="24" required></label><label><span>目標金額（TWD）</span><input id="goal-target-input" name="target" type="number" min="1" step="1" required></label><button class="button button-secondary" type="submit">更新目標</button></form><p id="goal-hint" class="form-hint"></p></article>
+            <article class="panel simulation-panel"><div class="panel-heading"><div><h2>存錢／還款模擬</h2><p>拖曳每月省下金額，即時預覽累積與提早還款</p></div><span class="metric-icon violet">↗</span></div><div class="slider-heading"><label for="monthly-saving-slider">每月多存／多還</label><strong id="monthly-saving-value">—</strong></div><input id="monthly-saving-slider" class="saving-slider" type="range" min="0" max="30000" step="500" value="5000"><div class="slider-scale"><span>NT$0</span><span>NT$30,000</span></div><div class="simulation-results"><div><span>6 個月累積</span><strong id="saved-six-months">—</strong></div><div><span>12 個月累積</span><strong id="saved-twelve-months">—</strong></div></div><div class="payoff-preview"><span>分期縮短效果</span><strong id="payoff-shortening">—</strong></div><p class="form-hint">依分期試算頁的本金、期數與利率推估；未考慮手續費或提前清償費。</p></article>
+          </div>
           <p class="demo-note">測試資料說明：外幣日圓為 250,000 日圓（修正原題「25,0000」排版誤差）。所有參考價格與匯率皆為展示用資料。</p>
         </section>
 
@@ -85,7 +89,7 @@
         <section class="page-section" id="installments">
           <div class="page-heading"><div><p class="eyebrow">PAYMENT PLANNER</p><h1>分期試算</h1><p class="subheading">試算每月付款金額與總利息，做出合適的消費規劃。</p></div></div>
           <div class="content-grid installment-layout"><article class="panel form-panel"><div class="panel-heading"><div><h2>試算條件</h2><p>輸入金額、期數與年利率</p></div><span class="metric-icon violet">▤</span></div><form id="installment-form"><label class="field-label" for="principal">分期總金額（TWD）</label><input id="principal" type="number" min="1" step="1" value="60000" required><div class="form-row"><div><label class="field-label" for="months">分期期數</label><select id="months"><option value="3">3 期</option><option value="6">6 期</option><option value="12" selected>12 期</option><option value="18">18 期</option><option value="24">24 期</option><option value="36">36 期</option></select></div><div><label class="field-label" for="apr">年利率（%）</label><input id="apr" type="number" min="0" max="100" step="0.01" value="3.5"></div></div><button class="button button-primary full-button" type="submit">計算分期金額</button></form></article>
-            <article class="panel result-panel"><div class="result-banner"><span class="result-icon">✳</span><div><span>預估每月應繳</span><strong id="monthly-payment">—</strong></div><small>TWD / 月</small></div><div class="result-details"><div><span>分期本金</span><strong id="result-principal">—</strong></div><div><span>分期期數</span><strong id="result-months">—</strong></div><div><span>預估總利息</span><strong id="total-interest">—</strong></div><div><span>總付款金額</span><strong id="total-payment">—</strong></div></div><p class="form-hint">採固定利率本息平均攤還估算；實際費用依金融機構條件為準。</p></article></div>
+            <article class="panel result-panel"><div class="result-banner"><span class="result-icon">✳</span><div><span>預估每月應繳</span><strong id="monthly-payment">—</strong></div><small id="installment-unit">TWD / 月</small></div><div class="result-details"><div><span>分期本金</span><strong id="result-principal">—</strong></div><div><span>分期期數</span><strong id="result-months">—</strong></div><div><span>預估總利息</span><strong id="total-interest">—</strong></div><div><span>總付款金額</span><strong id="total-payment">—</strong></div></div><p class="form-hint">採固定利率本息平均攤還估算；實際費用依金融機構條件為準。</p></article></div>
           <article class="panel installment-tip"><span class="tip-icon">✦</span><div><h2>理性規劃每月現金流</h2><p>在決定分期前，請將每月應繳金額納入收支預算，並確認利率、手續費與提前清償規則。</p></div></article>
         </section>
 
@@ -98,6 +102,12 @@
       </div>
     </main>
   </div>
+  <dialog id="health-report-dialog" class="health-dialog" aria-labelledby="health-report-title">
+    <div class="dialog-heading"><div><p class="eyebrow">PERSONAL FINANCE CHECKUP</p><h2 id="health-report-title">財務體檢成績單</h2></div><button id="health-report-close" class="dialog-close" type="button" aria-label="關閉成績單">×</button></div>
+    <div class="grade-summary"><span id="report-grade" class="grade-badge grade-b">B</span><p id="report-comment">依目前收支與現金狀況產生的展示評估。</p></div>
+    <div class="report-metrics"><div><span>儲蓄率</span><strong id="report-savings-rate">—</strong></div><div><span>最大支出佔比</span><strong id="report-expense-share">—</strong></div><div><span>現金水位</span><strong id="report-cash-buffer">—</strong></div></div>
+    <p class="dialog-footnote">此成績單依目前帳號資料估算，僅供自我檢視，非財務或投資建議。</p>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
